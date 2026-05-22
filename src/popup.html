@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>当前标签页代理</title>
+    <link rel="stylesheet" href="./popup.css">
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div>
+          <h1>当前标签页代理</h1>
+          <p id="statusText">读取状态中...</p>
+        </div>
+        <span id="statusDot" class="status-dot" aria-hidden="true"></span>
+      </header>
+
+      <div class="actions top-actions">
+        <button id="enableButton" class="primary" type="button">开启当前标签页代理</button>
+        <button id="disableButton" type="button">关闭代理</button>
+      </div>
+
+      <p id="message" class="message" role="status"></p>
+
+      <section class="list-section" aria-label="已保存代理">
+        <label>
+          <span>已保存代理</span>
+          <select id="proxySelect"></select>
+        </label>
+      </section>
+
+      <section class="form-section" aria-label="代理设置">
+        <label>
+          <span>名称</span>
+          <input id="name" type="text" autocomplete="off" spellcheck="false" placeholder="本地 HTTP 代理">
+        </label>
+
+        <label>
+          <span>协议</span>
+          <select id="scheme">
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="socks5">SOCKS5</option>
+            <option value="socks4">SOCKS4</option>
+          </select>
+        </label>
+
+        <label>
+          <span>主机</span>
+          <input id="host" type="text" autocomplete="off" spellcheck="false" placeholder="127.0.0.1">
+        </label>
+
+        <label>
+          <span>端口</span>
+          <input id="port" type="number" min="1" max="65535" step="1" placeholder="7890">
+        </label>
+
+        <label>
+          <span>直连规则</span>
+          <textarea id="bypassList" rows="3" spellcheck="false" placeholder="localhost,127.0.0.1,<local>"></textarea>
+        </label>
+      </section>
+
+      <div class="manage-actions">
+        <button id="createButton" type="button">新增</button>
+        <button id="saveButton" type="button">保存修改</button>
+        <button id="deleteButton" type="button">删除</button>
+      </div>
+    </main>
+    <script src="./popup.js"></script>
+  </body>
+</html>

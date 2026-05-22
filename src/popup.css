@@ -1,0 +1,175 @@
+/* 架构说明：弹窗样式保持轻量，无构建步骤，便于 Chrome 直接加载未打包扩展。 */
+/* 功能说明：提供代理配置、当前标签页启用和关闭入口。 */
+
+:root {
+  color-scheme: light;
+  font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+  color: #1f2937;
+  background: #f7f8fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 380px;
+  margin: 0;
+  background: #f7f8fb;
+}
+
+.panel {
+  padding: 16px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+h1 {
+  margin: 0 0 5px;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+}
+
+#statusText {
+  min-height: 20px;
+  color: #5b6472;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.status-dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #a8b0bd;
+  box-shadow: 0 0 0 4px rgba(168, 176, 189, 0.16);
+}
+
+.status-dot.active {
+  background: #0f9f6e;
+  box-shadow: 0 0 0 4px rgba(15, 159, 110, 0.16);
+}
+
+.list-section,
+.form-section {
+  display: grid;
+  gap: 10px;
+}
+
+.list-section {
+  margin: 12px 0 10px;
+}
+
+label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: #374151;
+}
+
+label span {
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #cfd6e2;
+  border-radius: 6px;
+  padding: 9px 10px;
+  color: #111827;
+  background: #ffffff;
+  font: inherit;
+  outline: none;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 68px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 104px;
+  gap: 10px;
+  margin-top: 0;
+}
+
+.top-actions {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 0 10px;
+  background: #f7f8fb;
+}
+
+.manage-actions {
+  display: grid;
+  grid-template-columns: 82px 1fr 82px;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+button {
+  min-height: 38px;
+  border: 1px solid #cfd6e2;
+  border-radius: 6px;
+  padding: 0 12px;
+  color: #1f2937;
+  background: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #f0f3f8;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+button.primary {
+  border-color: #1d4ed8;
+  color: #ffffff;
+  background: #2563eb;
+}
+
+button.primary:hover {
+  background: #1d4ed8;
+}
+
+.message {
+  min-height: 20px;
+  margin: 0;
+  color: #5b6472;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.message.error {
+  color: #b42318;
+}

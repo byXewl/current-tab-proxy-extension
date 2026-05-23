@@ -13,9 +13,28 @@
 }
 
 body {
-  width: 380px;
+  width: 420px;
   margin: 0;
   background: #f7f8fb;
+  scrollbar-width: thin;
+  scrollbar-color: #9aa3b2 transparent;
+}
+
+body::-webkit-scrollbar {
+  width: 6px;
+}
+
+body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #9aa3b2;
+}
+
+body::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
 }
 
 .panel {
@@ -111,7 +130,7 @@ textarea:focus {
 
 .actions {
   display: grid;
-  grid-template-columns: 1fr 104px;
+  grid-template-columns: minmax(0, 1fr) 136px;
   gap: 10px;
   margin-top: 0;
 }
@@ -135,11 +154,14 @@ button {
   min-height: 38px;
   border: 1px solid #cfd6e2;
   border-radius: 6px;
-  padding: 0 12px;
+  padding: 0 14px;
   color: #1f2937;
   background: #ffffff;
   font: inherit;
+  font-size: 14px;
   font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
   cursor: pointer;
 }
 

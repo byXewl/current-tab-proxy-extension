@@ -96,20 +96,23 @@ function renderStatus(state) {
   elements.statusDot.classList.toggle("active", Boolean(state.isCurrentTabTarget));
 
   if (state.isCurrentTabTarget) {
-    const activeProxy = state.proxies.find((proxy) => proxy.id === state.activeProxyId);
-    elements.statusText.textContent = `当前标签页正在走代理：${activeProxy?.name || "未知代理"}`;
+    const currentProxy = state.proxies.find((proxy) => proxy.id === state.currentTabProxyId);
+    elements.statusText.textContent = `当前标签页正在走代理：${currentProxy?.name || "未知代理"}`;
     elements.enableButton.textContent = "更新当前标签页代理";
+    elements.disableButton.textContent = "关闭当前页代理";
     return;
   }
 
-  if (state.enabled) {
-    elements.statusText.textContent = "代理已绑定到其他标签页";
+  if (state.boundTabCount > 0) {
+    elements.statusText.textContent = `当前为直连，已有 ${state.boundTabCount} 个标签页绑定代理`;
     elements.enableButton.textContent = "开启当前标签页代理";
+    elements.disableButton.textContent = "关闭当前页代理";
     return;
   }
 
   elements.statusText.textContent = "当前为直连";
   elements.enableButton.textContent = "开启当前标签页代理";
+  elements.disableButton.textContent = "关闭当前页代理";
 }
 
 function renderState(state) {
@@ -177,7 +180,7 @@ async function deleteProxy() {
       throw new Error("请先选择要删除的代理");
     }
     const state = await sendMessage({ type: "DELETE_PROXY", proxyId: selectedProxy.id });
-    renderState({ ...state, isCurrentTabTarget: false });
+    renderState(state);
     setMessage("已删除代理。");
   });
 }
@@ -192,16 +195,16 @@ async function enableForCurrentTab() {
       type: "ENABLE_CURRENT_TAB",
       proxyId: selectedProxy.id
     });
-    renderState({ ...state, isCurrentTabTarget: true });
-    setMessage("已启用；切换到其他标签页会自动恢复直连。");
+    renderState(state);
+    setMessage("已为当前标签页启用代理；其他已绑定标签页不受影响。");
   });
 }
 
 async function disableProxy() {
   await runAction(async () => {
     const state = await sendMessage({ type: "DISABLE" });
-    renderState({ ...state, isCurrentTabTarget: false });
-    setMessage("已关闭代理。");
+    renderState(state);
+    setMessage("已关闭当前标签页代理。");
   });
 }
 

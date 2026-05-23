@@ -1,5 +1,5 @@
-// 架构说明：MV3 后台服务负责代理配置 CRUD、目标标签页绑定，以及活动标签页变化时的代理切换。
-// 功能说明：Chrome 代理能力是浏览器级别配置，本文件通过“前台标签页匹配”尽量实现仅当前标签页走代理。
+// 架构说明：MV3 后台服务负责代理配置 CRUD、标签页代理绑定，以及活动标签页变化时的代理切换。
+// 功能说明：Chrome 代理能力是浏览器级别配置，本文件用“标签页绑定表”模拟多个标签页各自拥有当前页代理。
 
 const STORAGE_KEY = "currentTabProxyState";
 const SYNC_KEY = "currentTabProxyProfiles";
@@ -14,10 +14,10 @@ const DEFAULT_PROXY = {
 };
 
 const DEFAULT_STATE = {
-  enabled: false,
-  targetTabId: null,
   selectedProxyId: DEFAULT_PROXY.id,
   activeProxyId: null,
+  activeTabId: null,
+  tabBindings: {},
   proxies: [DEFAULT_PROXY],
   lastAppliedMode: "direct"
 };
@@ -71,6 +71,26 @@ function normalizeProxyInput(input, existing = {}) {
   };
 }
 
+function normalizeTabBindings(rawState, proxies) {
+  const proxyIds = new Set(proxies.map((proxy) => proxy.id));
+  const bindings = {};
+  const rawBindings = rawState.tabBindings && typeof rawState.tabBindings === "object"
+    ? rawState.tabBindings
+    : {};
+
+  Object.entries(rawBindings).forEach(([tabId, proxyId]) => {
+    if (/^\d+$/.test(tabId) && proxyIds.has(proxyId)) {
+      bindings[tabId] = proxyId;
+    }
+  });
+
+  if (rawState.targetTabId && rawState.activeProxyId && proxyIds.has(rawState.activeProxyId)) {
+    bindings[String(rawState.targetTabId)] = rawState.activeProxyId;
+  }
+
+  return bindings;
+}
+
 function normalizeState(rawState = {}) {
   const migratedProxy = rawState.proxy
     ? normalizeProxyInput({ name: "已迁移代理", ...rawState.proxy }, { id: DEFAULT_PROXY.id })
@@ -84,6 +104,7 @@ function normalizeState(rawState = {}) {
   const selectedProxyId = proxies.some((proxy) => proxy.id === rawState.selectedProxyId)
     ? rawState.selectedProxyId
     : proxies[0].id;
+  const tabBindings = normalizeTabBindings(rawState, proxies);
   const activeProxyId = proxies.some((proxy) => proxy.id === rawState.activeProxyId)
     ? rawState.activeProxyId
     : null;
@@ -93,7 +114,10 @@ function normalizeState(rawState = {}) {
     ...rawState,
     proxies,
     selectedProxyId,
+    tabBindings,
     activeProxyId,
+    enabled: Object.keys(tabBindings).length > 0,
+    targetTabId: undefined,
     proxy: undefined
   };
 }
@@ -118,21 +142,25 @@ async function readState() {
   return state;
 }
 
-async function writeState(patch) {
+async function writeState(patch, options = {}) {
+  const { syncProfiles = true } = options;
   const current = await readState();
   const next = normalizeState({
     ...current,
     ...patch
   });
-  await Promise.all([
-    chrome.storage.local.set({ [STORAGE_KEY]: next }),
-    chrome.storage.sync.set({
+  const writes = [chrome.storage.local.set({ [STORAGE_KEY]: next })];
+
+  if (syncProfiles) {
+    writes.push(chrome.storage.sync.set({
       [SYNC_KEY]: {
         proxies: next.proxies,
         selectedProxyId: next.selectedProxyId
       }
-    })
-  ]);
+    }));
+  }
+
+  await Promise.all(writes);
   return next;
 }
 
@@ -186,11 +214,15 @@ function FindProxyForURL(url, host) {
 async function applyDirect() {
   await chrome.proxy.settings.clear({ scope: "regular" });
   await updateBadge(false);
-  await writeState({ lastAppliedMode: "direct" });
+  await writeState({
+    lastAppliedMode: "direct",
+    activeProxyId: null,
+    activeTabId: null
+  }, { syncProfiles: false });
   console.log("[当前标签页代理] 已释放代理控制权");
 }
 
-async function applyProxy(proxy) {
+async function applyProxy(proxy, tabId) {
   await chrome.proxy.settings.set({
     value: {
       mode: "pac_script",
@@ -201,8 +233,12 @@ async function applyProxy(proxy) {
     scope: "regular"
   });
   await updateBadge(true);
-  await writeState({ lastAppliedMode: "proxy" });
-  console.log(`[当前标签页代理] 已启用代理：${proxy.name} ${proxy.host}:${proxy.port}`);
+  await writeState({
+    lastAppliedMode: "proxy",
+    activeProxyId: proxy.id,
+    activeTabId: tabId
+  }, { syncProfiles: false });
+  console.log(`[当前标签页代理] 标签页 ${tabId} 已启用代理：${proxy.name} ${proxy.host}:${proxy.port}`);
 }
 
 async function getActiveTabId(windowId) {
@@ -218,36 +254,38 @@ async function getActiveTabId(windowId) {
 
 async function refreshProxyForActiveTab(windowId) {
   const state = await readState();
-  if (!state.enabled || !state.targetTabId || !state.activeProxyId) {
+  const activeTabId = await getActiveTabId(windowId);
+  const boundProxyId = activeTabId ? state.tabBindings[String(activeTabId)] : null;
+
+  if (!activeTabId || !boundProxyId) {
     await applyDirect();
     return;
   }
 
-  const activeTabId = await getActiveTabId(windowId);
-  if (activeTabId === state.targetTabId) {
-    await applyProxy(findProxyOrThrow(state, state.activeProxyId));
-    return;
-  }
-
-  await applyDirect();
+  await applyProxy(findProxyOrThrow(state, boundProxyId), activeTabId);
 }
 
 async function getPopupState() {
   const state = await readState();
   const activeTabId = await getActiveTabId();
+  const currentTabProxyId = activeTabId ? state.tabBindings[String(activeTabId)] : null;
   return {
     ...state,
-    isCurrentTabTarget: Boolean(state.enabled && activeTabId === state.targetTabId)
+    activeTabId,
+    currentTabProxyId,
+    boundTabCount: Object.keys(state.tabBindings).length,
+    isCurrentTabTarget: Boolean(currentTabProxyId)
   };
 }
 
 async function createProxy(proxyInput) {
   const state = await readState();
   const proxy = normalizeProxyInput(proxyInput);
-  return writeState({
+  await writeState({
     proxies: [...state.proxies, proxy],
     selectedProxyId: proxy.id
   });
+  return getPopupState();
 }
 
 async function updateProxy(proxyId, proxyInput) {
@@ -255,12 +293,9 @@ async function updateProxy(proxyId, proxyInput) {
   const existing = findProxyOrThrow(state, proxyId);
   const updated = normalizeProxyInput(proxyInput, existing);
   const proxies = state.proxies.map((proxy) => proxy.id === proxyId ? updated : proxy);
-  const next = await writeState({ proxies, selectedProxyId: updated.id });
-
-  if (next.enabled && next.activeProxyId === updated.id) {
-    await refreshProxyForActiveTab();
-  }
-  return next;
+  await writeState({ proxies, selectedProxyId: updated.id });
+  await refreshProxyForActiveTab();
+  return getPopupState();
 }
 
 async function deleteProxy(proxyId) {
@@ -271,26 +306,26 @@ async function deleteProxy(proxyId) {
     throw new Error("至少保留一个代理配置");
   }
 
+  const tabBindings = Object.fromEntries(
+    Object.entries(state.tabBindings).filter(([, boundProxyId]) => boundProxyId !== proxyId)
+  );
   const selectedProxyId = state.selectedProxyId === proxyId ? proxies[0].id : state.selectedProxyId;
-  const isActiveDeleted = state.activeProxyId === proxyId;
-  const next = await writeState({
+  await writeState({
     proxies,
     selectedProxyId,
-    activeProxyId: isActiveDeleted ? null : state.activeProxyId,
-    enabled: isActiveDeleted ? false : state.enabled,
-    targetTabId: isActiveDeleted ? null : state.targetTabId
+    tabBindings,
+    activeProxyId: state.activeProxyId === proxyId ? null : state.activeProxyId,
+    activeTabId: state.activeProxyId === proxyId ? null : state.activeTabId
   });
-
-  if (isActiveDeleted) {
-    await applyDirect();
-  }
-  return next;
+  await refreshProxyForActiveTab();
+  return getPopupState();
 }
 
 async function selectProxy(proxyId) {
   const state = await readState();
   findProxyOrThrow(state, proxyId);
-  return writeState({ selectedProxyId: proxyId });
+  await writeState({ selectedProxyId: proxyId });
+  return getPopupState();
 }
 
 async function enableCurrentTab(proxyId) {
@@ -303,25 +338,41 @@ async function enableCurrentTab(proxyId) {
   const state = await readState();
   const selectedProxyId = proxyId || state.selectedProxyId;
   findProxyOrThrow(state, selectedProxyId);
-  const nextState = await writeState({
-    enabled: true,
-    targetTabId: activeTab.id,
+  await writeState({
     selectedProxyId,
-    activeProxyId: selectedProxyId
+    tabBindings: {
+      ...state.tabBindings,
+      [String(activeTab.id)]: selectedProxyId
+    }
   });
-
   await refreshProxyForActiveTab(activeTab.windowId);
-  return nextState;
+  return getPopupState();
 }
 
-async function disableProxy() {
-  const state = await writeState({
-    enabled: false,
-    targetTabId: null,
-    activeProxyId: null
-  });
-  await applyDirect();
-  return state;
+async function disableCurrentTab() {
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const activeTab = tabs[0];
+  if (!activeTab?.id) {
+    throw new Error("未找到当前活动标签页");
+  }
+
+  const state = await readState();
+  const tabBindings = { ...state.tabBindings };
+  delete tabBindings[String(activeTab.id)];
+  await writeState({ tabBindings });
+  await refreshProxyForActiveTab(activeTab.windowId);
+  return getPopupState();
+}
+
+async function removeTabBinding(tabId) {
+  const state = await readState();
+  if (!state.tabBindings[String(tabId)]) {
+    return;
+  }
+
+  const tabBindings = { ...state.tabBindings };
+  delete tabBindings[String(tabId)];
+  await writeState({ tabBindings });
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -346,7 +397,7 @@ chrome.tabs.onActivated.addListener((activeInfo) => {
 chrome.windows.onFocusChanged.addListener((windowId) => {
   if (windowId === chrome.windows.WINDOW_ID_NONE) {
     applyDirect().catch((error) => {
-      console.error("[当前标签页代理] 窗口失焦恢复直连失败", error);
+      console.error("[当前标签页代理] 窗口失焦释放代理失败", error);
     });
     return;
   }
@@ -356,12 +407,8 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  readState()
-    .then(async (state) => {
-      if (state.targetTabId === tabId) {
-        await disableProxy();
-      }
-    })
+  removeTabBinding(tabId)
+    .then(() => refreshProxyForActiveTab())
     .catch((error) => {
       console.error("[当前标签页代理] 标签页关闭处理失败", error);
     });
@@ -396,7 +443,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return enableCurrentTab(message.proxyId);
     }
     if (message?.type === "DISABLE") {
-      return disableProxy();
+      return disableCurrentTab();
     }
     throw new Error("未知操作");
   })()

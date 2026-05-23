@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "当前标签页代理",
-  "description": "仅在指定标签页处于前台时启用代理，切换到其他标签页后自动恢复直连。",
+  "description": "为不同标签页绑定各自的代理，切换标签页时自动应用对应代理。",
   "version": "0.1.0",
   "minimum_chrome_version": "108",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvR9eUHOEqk9W2hfpIIrb/PTr/sqRvJLtMTHkJ06Q9/C+krh/1w/hFKNqSI4wxlh0mF+cuud2u2I5GA+BqU3/7kad6bz6UWBRb6/StlV2rTGVrXPS58fWiybbAP6gL7MGFVQrzr0wI/WekkWaKBXMSeBCrFx4vqqNtY48iJaKb1feDsf6gxWggvXUYyOk8C8ZebYh8QcaxQqDzhGo0Ek84YK3BH23CVCccFO8xy0ewgLaZXjpoj3p05elSiLRn4L9csvyBW7YhnOPPeWY9OSb2SpnCrxYWfQiF657BPEMWnRYu5Im4i8vyUuQvavOYgQu+pKY0A5/VV4JhJvi/yI0cQIDAQAB",
